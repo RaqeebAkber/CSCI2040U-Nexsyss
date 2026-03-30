@@ -20,3 +20,11 @@ def get_latest_price(symbol: str) -> Optional[float]:
     if not history:
         return None
     return history[-1]["close"]
+
+
+def get_previous_price(symbol: str) -> Optional[float]:
+    """Get the previous closing price for a symbol, or None."""
+    history = get_price_history(symbol)
+    if len(history) < 2:
+        return None
+    return history[-2]["close"]

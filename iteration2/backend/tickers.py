@@ -60,3 +60,18 @@ def get_ticker_info(symbol: str) -> Optional[dict]:
             pct = ((info["latest_price"] - info["previous_price"]) / info["previous_price"]) * 100
             info["change_percent"] = round(pct, 2)
     return info
+
+
+def list_exchange_rows() -> List[dict]:
+    """Return ticker rows with price data for the exchange screen."""
+    rows = []
+    for item in list_tickers():
+        info = get_ticker_info(item["symbol"])
+        rows.append({
+            "symbol": item["symbol"],
+            "name": item["name"],
+            "type": item["type"],
+            "latest_price": info["latest_price"] if info else None,
+            "daily_change_percent": info["change_percent"] if info else None,
+        })
+    return rows

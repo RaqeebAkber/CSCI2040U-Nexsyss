@@ -67,11 +67,20 @@ def add_user(username: str, password: str, initial_balance: float = 0.0) -> bool
     _users[username] = {
         "password": password,
         "liquid_money": starting_balance,
+        "net_deposits": starting_balance,
         "holdings": {},
         "transaction_history": [],
     }
     if starting_balance > 0:
         add_transaction(username, "deposit", starting_balance, starting_balance)
+    return True
+
+
+def remove_user(username: str) -> bool:
+    """Remove a user from the in-memory store."""
+    if username not in _users:
+        return False
+    _users.pop(username)
     return True
 
 
@@ -86,6 +95,15 @@ def add_admin(username: str, password: str) -> bool:
 def add_ticker(symbol: str, name: str, ticker_type: str = "stock") -> None:
     """Add or overwrite a ticker (stock or etf)."""
     _tickers[symbol] = {"name": name, "type": ticker_type}
+
+
+def remove_ticker(symbol: str) -> bool:
+    """Remove a ticker and its price history from the store."""
+    if symbol not in _tickers:
+        return False
+    _tickers.pop(symbol)
+    _prices.pop(symbol, None)
+    return True
 
 
 def add_price(symbol: str, date: str, close: float) -> None:

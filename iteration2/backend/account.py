@@ -27,14 +27,38 @@ def get_current_user_profile() -> Optional[dict]:
     if not username or auth.current_role() != "user":
         return None
 
+    from . import trading
+
     user = _get_user_record(username)
     history = list(user.get("transaction_history", []))
+    portfolio = trading.get_portfolio_summary()
     return {
         "username": username,
         "balance": round(user.get("liquid_money", 0.0), 2),
+        "cash_balance": portfolio["cash_balance"],
+        "portfolio_value": portfolio["portfolio_value"],
+        "total_account_value": portfolio["total_account_value"],
         "holdings_count": len(user.get("holdings", {})),
+        "holdings": portfolio["holdings"],
         "transaction_count": len(history),
         "transaction_history": history,
+    }
+
+
+def get_current_user_dashboard_data() -> Optional[dict]:
+    """Return profile and progress data together for the logged-in user."""
+    profile = get_current_user_profile()
+    if not profile:
+        return None
+
+    from . import performance
+
+    progress = performance.get_user_progress_summary()
+    return {
+        **profile,
+        "daily_profit_loss": progress["daily_profit_loss"],
+        "total_profit_loss": progress["total_profit_loss"],
+        "net_deposits": progress["net_deposits"],
     }
 
 
@@ -71,6 +95,7 @@ def deposit_money(amount: float) -> float:
     value = _validate_amount(amount)
     new_balance = round(user.get("liquid_money", 0.0) + value, 2)
     user["liquid_money"] = new_balance
+    user["net_deposits"] = round(user.get("net_deposits", 0.0) + value, 2)
     store.add_transaction(username, "deposit", value, new_balance)
     return new_balance
 
@@ -86,5 +111,6 @@ def withdraw_money(amount: float) -> float:
 
     new_balance = round(current_balance - value, 2)
     user["liquid_money"] = new_balance
+    user["net_deposits"] = round(user.get("net_deposits", 0.0) - value, 2)
     store.add_transaction(username, "withdraw", value, new_balance)
     return new_balance
