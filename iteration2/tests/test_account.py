@@ -29,7 +29,7 @@ class TestGetCurrentUserProfile(unittest.TestCase):
     @patch("backend.account.auth.current_role", return_value="user")
     @patch("backend.account.auth.current_user", return_value="alice")
     @patch("backend.account.store.get_users", return_value={
-        "alice": _make_user(balance=250.0, holdings={"AAPL": {}}, history=[{"type": "deposit"}])
+        "alice": _make_user(balance=250.0, holdings={"AAPL": {"shares": 1, "average_cost": 100.0}}, history=[{"type": "deposit"}])
     })
     def test_returns_profile_dict_for_logged_in_user(self, _s, _u, _r):
         profile = self.account.get_current_user_profile()

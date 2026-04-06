@@ -9,7 +9,7 @@ from typing import Dict, Optional
 from urllib.parse import parse_qs, quote, urlparse
 import webbrowser
 
-from backend import account, admin_tools, auth, performance, store, tickers, trading
+from backend import account, admin_tools, auth, performance, store, tickers, trading, watchlist
 
 
 def _format_money(value: float) -> str:
@@ -27,6 +27,7 @@ def _sidebar_html(role: str, current_path: str) -> str:
         links = [
             ("/user/profile", "User Profile"),
             ("/user/exchange", "Exchange"),
+            ("/user/watchlist", "Watchlist"),
             ("/user/highscores", "Highscores"),
             ("/logout", "Logout"),
         ]
@@ -209,6 +210,11 @@ class TradingRequestHandler(BaseHTTPRequestHandler):
                 return
             self._render_highscores_page(params)
             return
+        if path == "/user/watchlist":
+            if not self._require_role("user"):
+                return
+            self._render_watchlist_page(params)
+            return
         if path == "/admin/users":
             if not self._require_role("admin"):
                 return
@@ -262,6 +268,15 @@ class TradingRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/admin/update-ticker-price":
             self._handle_admin_update_ticker_price(form)
+            return
+        if path == "/watchlist/add":
+            self._handle_watchlist_add(form)
+            return
+        if path == "/watchlist/remove":
+            self._handle_watchlist_remove(form)
+            return
+        if path == "/watchlist/clear":
+            self._handle_watchlist_clear(form)
             return
 
         self.send_error(404, "Action not found")
@@ -574,7 +589,80 @@ class TradingRequestHandler(BaseHTTPRequestHandler):
         """
         self._write_html(_layout_html("Highscores", body, "user", "/user/highscores"))
 
-    def _render_admin_users_page(self, params: Dict[str, list]) -> None:
+    def _render_watchlist_page(self, params: Dict[str, list]) -> None:
+        entries = watchlist.get_watchlist()
+        rows_html = []
+        for entry in entries:
+            symbol = escape(entry["symbol"])
+            price = "N/A" if entry["latest_price"] is None else _format_money(entry["latest_price"])
+            change = "N/A" if entry["change_percent"] is None else f"{entry['change_percent']:.2f}%"
+            change_color = "green" if entry["change_percent"] and entry["change_percent"] >= 0 else "red"
+            rows_html.append(f"""
+                <tr>
+                  <td>{symbol}</td>
+                  <td>{escape(entry['name'])}</td>
+                  <td>{price}</td>
+                  <td style="color:{change_color};font-weight:bold">{change}</td>
+                  <td>
+                    <form method="post" action="/watchlist/remove">
+                      <input type="hidden" name="symbol" value="{symbol}">
+                      <button type="submit">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+            """)
+
+        all_tickers = tickers.list_exchange_rows()
+        options_html = "".join(
+            f'<option value="{escape(t["symbol"])}">{escape(t["symbol"])} — {escape(t["name"])}</option>'
+            for t in all_tickers
+        )
+
+        empty_msg = "" if rows_html else '<p style="color:#888">Your watchlist is empty. Add a ticker below.</p>'
+
+        body = f"""
+        <h1>Watchlist</h1>
+        {self._messages_html(params)}
+        <div class="card">
+          <h2>Add Ticker to Watchlist</h2>
+          <form method="post" action="/watchlist/add" class="row">
+            <select name="symbol" required>
+              <option value="">-- Select a ticker --</option>
+              {options_html}
+            </select>
+            <button type="submit">Add to Watchlist</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Your Watchlist</h2>
+          {empty_msg}
+          {'<table><tr><th>Symbol</th><th>Name</th><th>Price</th><th>Daily Change</th><th>Action</th></tr>' + "".join(rows_html) + "</table>" if rows_html else ""}
+          {'''<form method="post" action="/watchlist/clear" style="margin-top:1rem">
+            <button type="submit" onclick="return confirm('Clear your entire watchlist?')">Clear Watchlist</button>
+          </form>''' if rows_html else ""}
+        </div>
+        """
+        self._write_html(_layout_html("Watchlist", body, "user", "/user/watchlist"))
+
+    def _handle_watchlist_add(self, form: Dict[str, str]) -> None:
+        symbol = form.get("symbol", "").strip()
+        try:
+            watchlist.add_to_watchlist(symbol)
+            self._redirect(f"/user/watchlist?message={quote(symbol.upper() + ' added to watchlist.')}")
+        except ValueError as exc:
+            self._redirect(f"/user/watchlist?error={quote(str(exc))}")
+
+    def _handle_watchlist_remove(self, form: Dict[str, str]) -> None:
+        symbol = form.get("symbol", "").strip()
+        try:
+            watchlist.remove_from_watchlist(symbol)
+            self._redirect(f"/user/watchlist?message={quote(symbol.upper() + ' removed from watchlist.')}")
+        except ValueError as exc:
+            self._redirect(f"/user/watchlist?error={quote(str(exc))}")
+
+    def _handle_watchlist_clear(self, form: Dict[str, str]) -> None:
+        watchlist.clear_watchlist()
+        self._redirect("/user/watchlist?message=Watchlist+cleared.")
         rows_html = []
         for username in sorted(store.get_users()):
             summary = performance.get_user_progress_summary(username)

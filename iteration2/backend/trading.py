@@ -149,8 +149,7 @@ def get_portfolio_summary() -> dict:
         total_market_value += market_value
         items.append({
             "symbol": symbol,
-            "name": store.get_tickers()[symbol]["name"],
-            "shares": shares,
+            "name": store.get_tickers().get(symbol, {}).get("name", symbol),            "shares": shares,
             "average_cost": average_cost,
             "latest_price": round(latest_price, 2),
             "cost_basis": cost_basis,
