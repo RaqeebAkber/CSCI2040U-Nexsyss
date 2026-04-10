@@ -1,4 +1,4 @@
-# Iteration 2 – Trading Demo
+# Iteration 3 – Trading Demo
 
 A simple Python stock/ETF training platform for Iteration 2.
 The project now uses a simple browser-based frontend with Python backend modules for auth, accounts, trading, tickers, prices, admin tools, and a small market update server.
