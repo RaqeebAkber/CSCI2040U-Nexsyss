@@ -1,86 +1,87 @@
 """
-Watchlist backend for the trading platform.
-Stores per-user watchlists in memory alongside the rest of the store.
+Watchlist feature for Nexsys — Iteration 3.
+Each user has their own independent watchlist stored in their user record.
+All amounts/prices are in USD.
 """
-from typing import Dict, List, Optional
-from backend import auth, store, tickers as tickers_module
+from typing import List
 
-# Per-user watchlists: { username: [symbol, ...] }
-_watchlists: Dict[str, List[str]] = {}
+try:
+    from backend import auth, store
+    from backend.tickers import get_ticker_info
+except ModuleNotFoundError:
+    from . import auth, store  # type: ignore
+    from .tickers import get_ticker_info  # type: ignore
 
 
-def _current_username() -> Optional[str]:
-    return auth.current_user() if auth.is_logged_in() else None
+def _require_logged_in_user() -> str:
+    username = auth.current_user()
+    if not username or auth.current_role() != "user":
+        raise ValueError("A regular user must be logged in.")
+    return username
+
+
+def _get_user_watchlist(username: str) -> list:
+    """Return (and lazily create) the watchlist list for a user."""
+    users = store.get_users()
+    if username not in users:
+        raise ValueError(f"User '{username}' was not found.")
+    users[username].setdefault("watchlist", [])
+    return users[username]["watchlist"]
+
+
+def add_to_watchlist(symbol: str) -> dict:
+    """Add a ticker to the logged-in user's watchlist. Duplicates are ignored."""
+    username = _require_logged_in_user()
+    normalized = symbol.strip().upper()
+    if not normalized:
+        raise ValueError("Ticker symbol is required.")
+    if normalized not in store.get_tickers():
+        raise ValueError(f"Ticker '{normalized}' was not found.")
+
+    wl = _get_user_watchlist(username)
+    if normalized not in wl:
+        wl.append(normalized)
+
+    return {"symbol": normalized}
+
+
+def remove_from_watchlist(symbol: str) -> dict:
+    """Remove a ticker from the logged-in user's watchlist."""
+    username = _require_logged_in_user()
+    normalized = symbol.strip().upper()
+    if not normalized:
+        raise ValueError("Ticker symbol is required.")
+
+    wl = _get_user_watchlist(username)
+    if normalized not in wl:
+        raise ValueError(f"'{normalized}' is not on your watchlist.")
+
+    wl.remove(normalized)
+    return {"symbol": normalized}
 
 
 def get_watchlist() -> List[dict]:
-    """Return watchlist entries with current price data for the logged-in user."""
-    username = _current_username()
-    if not username:
-        return []
+    """Return the logged-in user's watchlist with live price data, sorted by symbol."""
+    username = _require_logged_in_user()
+    wl = _get_user_watchlist(username)
 
-    symbols = _watchlists.get(username, [])
-    results = []
-    exchange_rows = {r["symbol"]: r for r in tickers_module.list_exchange_rows()}
-
-    for symbol in symbols:
-        row = exchange_rows.get(symbol)
-        if row:
-            results.append({
-                "symbol": symbol,
-                "name": row["name"],
-                "latest_price": row["latest_price"],
-                "change_percent": row["daily_change_percent"],
-            })
-        else:
-            # Ticker was removed from exchange — still show it with N/A
-            results.append({
-                "symbol": symbol,
-                "name": "(removed)",
-                "latest_price": None,
-                "change_percent": None,
-            })
-    return results
-
-
-def add_to_watchlist(symbol: str) -> None:
-    """Add a ticker symbol to the current user's watchlist."""
-    username = _current_username()
-    if not username:
-        raise ValueError("You must be logged in to use the watchlist.")
-
-    symbol = symbol.strip().upper()
-    if not symbol:
-        raise ValueError("No ticker symbol provided.")
-
-    # Validate it exists on the exchange
-    known = {r["symbol"] for r in tickers_module.list_exchange_rows()}
-    if symbol not in known:
-        raise ValueError(f"Ticker '{symbol}' not found on the exchange.")
-
-    watchlist = _watchlists.setdefault(username, [])
-    if symbol in watchlist:
-        raise ValueError(f"'{symbol}' is already in your watchlist.")
-
-    watchlist.append(symbol)
-
-
-def remove_from_watchlist(symbol: str) -> None:
-    """Remove a ticker symbol from the current user's watchlist."""
-    username = _current_username()
-    if not username:
-        raise ValueError("You must be logged in to use the watchlist.")
-
-    symbol = symbol.strip().upper()
-    watchlist = _watchlists.get(username, [])
-    if symbol not in watchlist:
-        raise ValueError(f"'{symbol}' is not in your watchlist.")
-
-    watchlist.remove(symbol)
+    entries = []
+    for symbol in sorted(wl):
+        info = get_ticker_info(symbol)
+        if info is None:
+            continue
+        entries.append({
+            "symbol": symbol,
+            "name": info["name"],
+            "latest_price": info["latest_price"],
+            "change_percent": info["change_percent"],
+        })
+    return entries
 
 
 def clear_watchlist() -> None:
-    """Remove all tickers from the current user's watchlist."""
-    username = _current_username()
-    if username:
-        _watchlists[username] = []
+    """Clear all entries from the logged-in user's watchlist."""
+    username = _require_logged_in_user()
+    wl = _get_user_watchlist(username)
+    wl.clear()
+    return None

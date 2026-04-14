@@ -1,7 +1,16 @@
-# Iteration 3 – Trading Demo
+# Nexsys – Trading Platform
 
-A simple Python stock/ETF training platform for Iteration 2.
-The project now uses a simple browser-based frontend with Python backend modules for auth, accounts, trading, tickers, prices, admin tools, and a small market update server.
+A browser-based stock and ETF paper-trading simulation platform, developed by **Team Nexsys** for CSCI 2040U – Software Design and Analysis (Iteration 3).
+
+## Team
+
+| Name | Role |
+|------|------|
+| Omar Husain | Project Manager |
+| Raqeeb Akber | Technical Manager |
+| Hamza Khan | Front-End Lead |
+| Alex Facey | Back-End Lead |
+| Caelan Schweizer | Software Quality Lead |
 
 ## Features
 
@@ -12,14 +21,15 @@ The project now uses a simple browser-based frontend with Python backend modules
 - Transaction history for deposits, withdrawals, buys, and sells
 - Buy and sell tickers from the browser
 - Exchange page with available funds and ticker list
+- Personal watchlist – monitor tickers without buying
 - Highscores page for top daily profit and top lifetime profit
 - Admin pages to add/remove users and add/remove tickers
-- Simple server that updates ticker prices by a random `0%` to `25%` increase or decrease
+- Market server that updates ticker prices by a random 0% to 25% change
 
-## Layout
+## Project Layout
 
 ```text
-Iteration2/
+iteration3/
   backend/
     __init__.py
     store.py          # In-memory data store for users, holdings, tickers, prices
@@ -30,30 +40,34 @@ Iteration2/
     prices.py         # Daily closing prices (USD)
     performance.py    # Daily profit, lifetime profit, and highscores
     admin_tools.py    # Admin actions for users and tickers
+    watchlist.py      # Per-user watchlist with live price data
     market_server.py  # Random price update logic
   frontend/
     __init__.py
-    web_app.py        # Browser-based frontend
+    web_app.py        # Browser-based frontend (HTTP server + HTML)
     main.py           # Front-end entry point
-  docs/
-    UML-Diagrams.md
   scripts/
-    setup.sh           # Create a local virtual environment and install dependencies
-    run_app.sh         # Start the browser app
-    run_tests.sh       # Run the unit test suite
-    run_platform_tutorials_tests.sh  # TDD template only (expected RED until tutorials exist)
-    run_market_server.sh  # Run the market price update demo
+    setup.sh                        # Create venv and install dependencies
+    run_app.sh                      # Start the browser app
+    run_tests.sh                    # Run the full unit test suite
+    run_market_server.sh            # Run the market price update demo
+    run_platform_tutorials_tests.sh # TDD red template (expected RED)
   tests/
-    red_tutorials_template.py  # Platform tutorials TDD template (not auto-discovered)
-  run.py              # Run the browser app
-  server.py           # Run the market update server
+    test_account.py       # Account and balance tests
+    test_admin_tools.py   # Admin operation tests
+    test_auth.py          # Authentication tests
+    test_performance.py   # Leaderboard and profit/loss tests
+    test_watchlist.py     # Watchlist feature tests
+    red_tutorials_template.py  # TDD red template – not auto-discovered
+  run.py              # Entry point: run the browser app
+  server.py           # Entry point: run the market update server
   requirements.txt
   README.md
 ```
 
-## Quick start for a new developer
+## Quick Start (New Developer)
 
-From the `Iteration2` folder:
+From the `iteration3/` folder:
 
 ```bash
 ./scripts/setup.sh
@@ -61,55 +75,43 @@ From the `Iteration2` folder:
 ./scripts/run_app.sh
 ```
 
-The setup script creates a local `.venv` virtual environment. The project currently uses only the Python standard library, so `requirements.txt` may remain empty until new packages are added.
-
-## How to set up the project
-
-From the `Iteration2` folder:
+## How to Set Up the Project
 
 ```bash
 ./scripts/setup.sh
 ```
 
 What the setup script does:
+- Checks that `python3` is available
+- Creates `.venv/` if it does not already exist
+- Upgrades `pip` inside the virtual environment
+- Installs anything listed in `requirements.txt`
 
-- Checks that `python3` is available.
-- Creates `.venv/` if it does not already exist.
-- Upgrades `pip` inside the virtual environment.
-- Installs anything listed in `requirements.txt`.
+> The project currently uses only the Python standard library, so setup is instant.
 
-## How to run the app
-
-From the `Iteration2` folder:
+## How to Run the App
 
 ```bash
 ./scripts/run_app.sh
 ```
 
-The script above is the recommended entry point. These direct commands also work:
+Direct commands also work:
 
 ```bash
 python3 run.py
-```
-
-or:
-
-```bash
+# or
 python3 -m frontend.main
 ```
 
-When the app starts, it runs a small local server and opens the site in your browser.
-If the browser does not open by itself, open this address manually:
+When the app starts it opens your browser automatically. If it doesn't, navigate to:
 
-```text
+```
 http://127.0.0.1:8000/login
 ```
 
-If port `8000` is already being used, the app will try the next free port.
+If port 8000 is in use, the app will try the next available port.
 
-## How to run the tests
-
-From the `Iteration2` folder:
+## How to Run the Tests
 
 ```bash
 ./scripts/run_tests.sh
@@ -121,69 +123,38 @@ Direct command:
 python3 -m unittest discover -s tests -t .
 ```
 
-### Platform tutorials (TDD red template)
+Expected output: **59 tests, 0 failures.**
 
-The file `tests/red_tutorials_template.py` is **not** named `test_*.py`, so it is **not** included in the command above. That keeps the main suite green while the tutorials feature is unimplemented.
+### Platform tutorials TDD red template
 
-To run only those template tests (expected **RED** until you add `backend/tutorials.py`):
+`tests/red_tutorials_template.py` is intentionally not named `test_*.py` so it is excluded from the main suite. To run it separately (expected RED):
 
 ```bash
 ./scripts/run_platform_tutorials_tests.sh
 ```
 
-See also `Lab9/Lab9-Platform-Tutorials-Feature-Template.md`.
-
-## How to use the app
-
-### User flow
-
-1. Open the login page.
-2. Choose one of these options:
-   - `Login as User`
-   - `Create Account`
-3. After login, use the left-side menu:
-   - `User Profile`: view account info, owned tickers, transaction history, and profit/loss
-   - `Exchange`: view all tickers and buy or sell shares
-   - `Highscores`: view top 10 daily profit and top 10 lifetime profit
-   - `Logout`
-4. On the profile page, you can also deposit or withdraw money.
-
-### Admin flow
-
-1. Log in with the admin account from the login page.
-2. Use the left-side menu:
-   - `Manage Users`: add or remove users
-   - `Manage Tickers`: add or remove tickers
-   - `Logout`
-
-## How to run the market price server
-
-To run the price update server:
+## How to Run the Market Server
 
 ```bash
 ./scripts/run_market_server.sh
-```
-
-Direct command:
-
-```bash
+# or
 python3 server.py
 ```
 
-This updates ticker prices in memory for that run only.
+Applies a random 0-25% price change to all tickers for that session.
 
-## Demo accounts
+## Demo Accounts
 
-| Role  | Username | Password   | Starting cash |
-|-------|----------|------------|---------------|
-| User  | user     | pass123    | $1000.00      |
-| User  | bob      | pass456    | $500.00       |
-| Admin | admin    | admin123   | N/A           |
+| Role  | Username | Password  | Starting Cash |
+|-------|----------|-----------|---------------|
+| User  | user     | pass123   | $1,000.00     |
+| User  | bob      | pass456   | $500.00       |
+| Admin | admin    | admin123  | N/A           |
 
-Sample tickers: **AAPL**, **GOOGL**, **SPY**
-All prices are stored in **USD**.
+Sample tickers: **AAPL** (Apple Inc.), **GOOGL** (Alphabet Inc.), **SPY** (SPDR S&P 500 ETF)
+All prices are in **USD**.
 
-## Simple behavior notes
+## Behaviour Notes
 
 - Trades use the latest stored closing price for the selected ticker.
 - Users can only buy whole shares.
@@ -191,11 +162,6 @@ All prices are stored in **USD**.
 - A sale is rejected if the user does not own enough shares.
 - Holdings track both share count and weighted average cost.
 - The user profile shows cash balance, market value, and total account value.
-- Highscores are based on simple daily profit and lifetime profit calculations.
-
-## Notes
-
-- This project uses an in-memory store only; there is no database or persistence between runs.
-- The app is meant for local use on one machine.
-- Running `server.py` updates current ticker prices in memory for that run only.
-- Documentation for the current design is in `docs/UML-Diagrams.md`.
+- Highscores are based on daily profit and lifetime profit calculations.
+- Watchlist entries are per-user and sorted alphabetically by symbol.
+- All data is stored in memory only — no persistence between runs.
